@@ -4,11 +4,35 @@ Run Claude Code autonomously inside an isolated Docker container to implement fe
 
 ## What it does
 
-1. Clones your repo into a temporary directory
-2. Starts an interactive Claude session so you can authenticate once
-3. Re-launches in autonomous (`--dangerously-skip-permissions`) mode with your feature description
-4. Claude follows the workflow in `CLAUDE.md`: pulls main, creates a `feat/<name>` branch, implements the feature, runs tests, commits, pushes, and opens a draft PR
-5. Workspace is deleted from the host when the container exits
+1. Clones your repo into a temporary directory on the host
+2. Runs Claude Code non-interactively with `--dangerously-skip-permissions`
+3. Claude follows the workflow in `CLAUDE.md`: pulls main, creates a `feat/<name>` branch, implements the feature, runs tests, commits, pushes, and opens a draft PR
+4. Workspace is deleted from the host when the container exits
+
+## Authentication
+
+Claude Code cannot open a browser inside a container, so you must authenticate **on the host machine before running the container**. Two options:
+
+### Option A — API key (simplest)
+
+```bash
+export ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Pass it in your shell or add it to a `.env` file. The script forwards it to the container.
+
+### Option B — Mount host credentials
+
+Run Claude Code once on your host machine to complete the OAuth flow:
+
+```bash
+claude
+# Follow the browser login prompt, then exit with /exit
+```
+
+This populates `~/.claude` with your session credentials. The script mounts that directory read-only into the container, so no second login is needed.
+
+---
 
 ## Prerequisites
 
@@ -16,8 +40,7 @@ Run Claude Code autonomously inside an isolated Docker container to implement fe
 |---|---|
 | Docker | Running on the host |
 | SSH key | `~/.ssh/id_ed25519` (or RSA) authorised on GitHub |
-| `~/claude-config/` directory | Created automatically on first run; stores Claude auth across runs |
-| `ANTHROPIC_API_KEY` | Set in your shell, or Claude will prompt you to log in interactively |
+| Claude auth | API key **or** `~/.claude` populated by a host login (see above) |
 
 ## Quick start
 
@@ -29,10 +52,17 @@ chmod +x run.sh
 ```
 
 The script will:
+- Fail early with instructions if no credentials are found
 - Build the image (first run only)
 - Clone the repo into a temp dir
-- Drop you into an interactive Claude session (authenticate if needed)
-- Re-run autonomously with your feature description
+- Run Claude autonomously with your feature description
+- Clean up the temp dir on exit
+
+Override the credentials directory if needed:
+
+```bash
+CLAUDE_CONFIG_DIR=/path/to/other/.claude ./run.sh ...
+```
 
 ### Option B — Docker Compose
 
@@ -60,9 +90,9 @@ docker compose run --rm claude
 
 | Resource | Access |
 |---|---|
-| `/workspace` | The cloned repo (bind-mounted) |
+| `/workspace` | The cloned repo (bind-mounted, read-write) |
 | `~/.ssh` | Read-only — used only for `git push` / `gh` |
-| `~/claude-config` | Read-write — persists Claude auth tokens |
+| `~/.claude` | Read-only — provides auth credentials |
 | Internet | Bridge network (outbound only) |
 | Docker socket | **None** |
 | Host filesystem beyond the above | **None** |
@@ -70,7 +100,7 @@ docker compose run --rm claude
 ## Security notes
 
 - **No Docker socket** is mounted, so the container cannot spawn sibling containers or escape to the host.
-- **SSH keys are read-only** — Claude can use them for auth but cannot modify or exfiltrate them through the filesystem mount.
+- **SSH keys and Claude credentials are read-only** — the container can use them but cannot modify them.
 - **`--cap-drop ALL`** removes all Linux capabilities; `--no-new-privileges` prevents privilege escalation.
 - Claude is constrained by `CLAUDE.md` to never merge to main or force-push.
 - The cloned workspace is a throwaway temp directory — your original repo on disk is untouched.
