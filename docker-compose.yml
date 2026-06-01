@@ -1,15 +1,26 @@
 version: "3.9"
 
-# Usage:
-#   REPO_DIR=/path/to/your/repo FEATURE="add login feature" docker compose run --rm claude
+# Auth must be established on the host before running this — the container
+# cannot open a browser. Choose one method:
 #
-# Required env vars (set in shell or a .env file):
-#   REPO_DIR              - absolute path to the cloned repository on the host
-#   FEATURE               - one-line feature description passed as the initial prompt
+#   Method A — API key (simplest):
+#     export ANTHROPIC_API_KEY=sk-ant-...
+#
+#   Method B — mount host credentials:
+#     Run `claude` on your host machine once to complete the OAuth flow.
+#     ~/.claude will be populated and mounted read-only into the container.
+#
+# Usage:
+#   REPO_DIR=/path/to/repo FEATURE="add login feature" docker compose run --rm claude
+#
+# Required env vars:
+#   REPO_DIR   - absolute path to the already-cloned repo on the host
+#   FEATURE    - one-line feature description
 #
 # Optional env vars:
-#   ANTHROPIC_API_KEY     - passed through if set
-#   GH_TOKEN              - passed through if set
+#   ANTHROPIC_API_KEY   - passed through if set (Method A)
+#   CLAUDE_CONFIG_DIR   - host path to mount as ~/.claude (default: ~/.claude)
+#   GH_TOKEN            - passed through if set
 
 services:
   claude:
@@ -27,27 +38,24 @@ services:
         target: /home/claude/.ssh
         read_only: true
       - type: bind
-        source: ${CLAUDE_CONFIG_DIR:-~/claude-config}
+        source: ${CLAUDE_CONFIG_DIR:-~/.claude}
         target: /home/claude/.claude
+        read_only: true
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       GH_TOKEN: ${GH_TOKEN:-}
     networks:
       - sandbox
-    # No Docker socket. No extra capabilities.
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     stdin_open: true
-    tty: true
+    tty: false
     command:
       - "--dangerously-skip-permissions"
       - "--print"
-      - |
-        Read /home/claude/CLAUDE.md for workflow instructions, then implement the following:
-
-        ${FEATURE:?FEATURE must be set to a feature description}
+      - "Read /home/claude/CLAUDE.md for workflow instructions, then implement the following:\n\n${FEATURE:?FEATURE must be set to a feature description}"
 
 networks:
   sandbox:
