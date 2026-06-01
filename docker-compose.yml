@@ -1,0 +1,54 @@
+version: "3.9"
+
+# Usage:
+#   REPO_DIR=/path/to/your/repo FEATURE="add login feature" docker compose run --rm claude
+#
+# Required env vars (set in shell or a .env file):
+#   REPO_DIR              - absolute path to the cloned repository on the host
+#   FEATURE               - one-line feature description passed as the initial prompt
+#
+# Optional env vars:
+#   ANTHROPIC_API_KEY     - passed through if set
+#   GH_TOKEN              - passed through if set
+
+services:
+  claude:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: claude-code-sandbox
+    working_dir: /workspace
+    volumes:
+      - type: bind
+        source: ${REPO_DIR:?REPO_DIR must be set to the absolute path of your repo}
+        target: /workspace
+      - type: bind
+        source: ${SSH_DIR:-~/.ssh}
+        target: /home/claude/.ssh
+        read_only: true
+      - type: bind
+        source: ${CLAUDE_CONFIG_DIR:-~/claude-config}
+        target: /home/claude/.claude
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GH_TOKEN: ${GH_TOKEN:-}
+    networks:
+      - sandbox
+    # No Docker socket. No extra capabilities.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stdin_open: true
+    tty: true
+    command:
+      - "--dangerously-skip-permissions"
+      - "--print"
+      - |
+        Read /home/claude/CLAUDE.md for workflow instructions, then implement the following:
+
+        ${FEATURE:?FEATURE must be set to a feature description}
+
+networks:
+  sandbox:
+    driver: bridge
