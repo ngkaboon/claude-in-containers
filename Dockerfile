@@ -16,16 +16,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN npm install -g @anthropic-ai/claude-code
 
-RUN useradd -m -s /bin/bash claude
+RUN useradd -m -s /bin/bash -u 501 claude
 
 COPY CLAUDE.md /home/claude/CLAUDE.md
 RUN chown claude:claude /home/claude/CLAUDE.md
-
 RUN mkdir -p /workspace && chown claude:claude /workspace
 
 USER claude
 WORKDIR /workspace
-
 ENV HOME=/home/claude
 
-ENTRYPOINT ["claude"]

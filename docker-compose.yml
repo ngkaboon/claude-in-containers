@@ -1,4 +1,7 @@
-version: "3.9"
+# TODO: This file is for the non-interactive automated workflow (future use).
+# Currently only the interactive run.sh workflow is in use.
+# When ready: supply REPO_DIR (pre-cloned repo path) and FEATURE (one-line description),
+# and Claude will implement the feature unattended via `claude --print`.
 
 # Auth must be established on the host before running this — the container
 # cannot open a browser. Choose one method:
@@ -33,10 +36,6 @@ services:
       - type: bind
         source: ${REPO_DIR:?REPO_DIR must be set to the absolute path of your repo}
         target: /workspace
-      - type: bind
-        source: ${SSH_DIR:-~/.ssh}
-        target: /home/claude/.ssh
-        read_only: true
       - type: bind
         source: ${CLAUDE_CONFIG_DIR:-~/.claude}
         target: /home/claude/.claude
